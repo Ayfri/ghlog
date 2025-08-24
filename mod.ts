@@ -1,61 +1,57 @@
-export { getChangeLog } from "./src/main.ts";
-export type { Config } from "./src/main.ts";
+import {getChangeLog, type Config} from './src/main.ts';
 
-import { getChangeLog } from "./src/main.ts";
-import type { Config } from "./src/main.ts";
-import { formatTime } from "./src/deps.ts";
+// Re-export main functionality
+export {getChangeLog, type Config} from './src/main.ts';
 
+/**
+ * Generate a formatted changelog using the default template
+ * @param repo Repository information with name and optional base/head refs
+ * @param release Optional release information (tag, name, date)
+ * @param config Optional changelog configuration
+ * @returns Formatted changelog as a string
+ */
 export async function getDefaultChangelog(
-  repo: {
-    name: string;
-    base?: string;
-    head?: string;
-  },
-  release?: {
-    tag?: string;
-    name?: string;
-    date?: string;
-  },
-  config?: Config,
+	repo: {
+		name: string;
+		base?: string;
+		head?: string;
+	},
+	release?: {
+		tag?: string;
+		name?: string;
+		date?: string;
+	},
+	config?: Config,
 ): Promise<string> {
-  const { _meta, changes } = await getChangeLog(
-    repo.name,
-    repo.base,
-    repo.head,
-    config,
-  );
+	const changelog = await getChangeLog(repo.name, repo.base, repo.head, config);
 
-  const title = release?.name ? `# ${release?.name}\n\n` : "";
+	return `
 
-  const counts = changes
-    .map(({ emoji, count }) => `\`${emoji} ${count}\``)
-    .join(" ");
+# Changelog
 
-  const stats = [
-    `\`📆 ${release?.date ?? formatTime(new Date(), "dd.MM.yyyy")}\``,
-    `\`🏷️ ${release?.tag ?? "UNRELEASED"}\``,
-    `\`💾 ${_meta.commits.head.shortSha.toUpperCase()}\``,
-    counts,
-    `\`👥 ${_meta.contributors.length}\``,
-  ].join(" ");
-
-  return `${title}${stats}
 ${
-    changes
-      .map(({ emoji, title, commits }) => {
-        const header = `## ${emoji} ${title}`;
-        const changes = commits
-          .map(({ shortSha, url, header, author }) => {
-            return `- [\`${shortSha.toUpperCase()}\`](${url}) ${header} (${author})`;
-          })
-          .join("\n");
-        return `\n${header}\n\n${changes}`;
-      })
-      .join("\n")
-  }
+		[...new Set(changelog._meta.commits.all
+			.map(commit => {
+				const partsRegex = /^([a-z]+)(?:\((.+)\))?:\s?(.+)$/s;
 
-## 👥 Contributors
+				const parts = partsRegex.exec(commit.message);
+				let [type, scope, subject] = parts ? parts.slice(1) : ['', '', commit.message];
+				subject = subject.replace(/\s*Closes (#\d+(?:,\s+#\d+)*)\.?/g, ' $1');
 
-${_meta.contributors.map((name) => `- ${name}`).join("\n")}
+				const prefix = type ? `**\`${type}${scope ? `(${scope})` : ''}\`**: ` : '';
+
+				return `- ${prefix}${subject} ${changelog._meta.commits.all
+					.filter(c => c.message === commit.message)
+					.map(commit => commit.shortSha)
+					.sort()
+					.join(' ')
+				}`;
+			}),
+		).values()]
+			.sort()
+			.join('\n')
+	}
+
+**Full changelog**: ${changelog._meta.compareUrl}${release?.tag}
 `;
 }

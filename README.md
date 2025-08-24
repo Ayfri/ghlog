@@ -188,6 +188,40 @@ const customConfig: Config = {
 const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", customConfig);
 ```
 
+### Commit Filtering
+
+The `commits` configuration object allows you to filter commits based on patterns and scopes:
+
+```typescript
+const filteredConfig: Config = {
+  categories: [...], // your categories
+  contributors: {...}, // your contributor settings
+  commits: {
+    // Include commits that match these regex patterns
+    includePatterns: ["SECURITY", "BREAKING"],
+    // Exclude commits that match these regex patterns
+    excludePatterns: ["wip", "draft"],
+    // Include only commits with these scopes
+    includeScopes: ["ui", "api", "core"],
+    // Exclude commits with these scopes
+    excludeScopes: ["tests", "docs"],
+    // Whether to include non-conventional commits
+    includeNonConventional: false,
+  }
+};
+```
+
+**Pattern Examples:**
+- `SECURITY|BUG|HOTFIX` - Include security-related commits
+- `^feat:` - Only include feature commits
+- `BREAKING` - Include breaking changes
+- `wip|draft|temp` - Exclude work-in-progress commits
+
+**Scope Examples:**
+- `ui,frontend,components` - Only UI-related changes
+- `api,backend,server` - Only backend changes
+- `tests,docs` - Exclude testing and documentation
+
 ## 📋 CLI Options
 
 | Option | Short | Default | Description |
@@ -199,6 +233,11 @@ const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", 
 | `--name` | `-n` | | Release name |
 | `--append` | `-a` | `false` | Append to existing changelog |
 | `--auth` | | | GitHub personal access token |
+| `--include-patterns` | | | Include commits matching these regex patterns (comma-separated) |
+| `--exclude-patterns` | | | Exclude commits matching these regex patterns (comma-separated) |
+| `--include-scopes` | | | Include only commits with these scopes (comma-separated) |
+| `--exclude-scopes` | | | Exclude commits with these scopes (comma-separated) |
+| `--include-non-conventional` | | `false` | Include commits that don't follow conventional commit format |
 
 ### Environment Variables
 
@@ -230,15 +269,16 @@ ghlog owner/private-repo --auth ghp_1234567890abcdef
 
 # Custom date and detailed release info
 ghlog owner/repo -v v2.1.0 -n "Amazing Release" -d "2024-01-15"
+
+# Filter commits by patterns
+ghlog owner/repo --include-patterns "SECURITY|BUG" --exclude-patterns "wip|draft"
+
+# Filter by scopes
+ghlog owner/repo --include-scopes "ui,api" --exclude-scopes "tests,docs"
+
+# Include non-conventional commits
+ghlog owner/repo --include-non-conventional
 ```
-
-### Library Examples
-
-See the [`examples/`](./examples) directory for more detailed usage examples:
-
-- [`basic.ts`](./examples/basic.ts) - Simple usage with default template
-- [`deno.ts`](./examples/deno.ts) - Advanced configuration and custom formatting
-- [`yargs.ts`](./examples/yargs.ts) - Using with different repositories
 
 ## 🔍 Conventional Commits Support
 

@@ -11,6 +11,7 @@ export async function getDefaultChangelog(
 	release?: {
 		tag?: string;
 		hideContributors?: boolean;
+		title?: string;
 	},
 	config?: Config,
 ): Promise<string> {
@@ -41,6 +42,7 @@ export async function getDefaultChangelog(
 		: "";
 
 	return [
+		...(release?.title ? [`# ${release.title}`, ""] : []),
 		...(sections.length ? sections : ["- No Changes were required."]),
 		"",
 		contributorsLine,

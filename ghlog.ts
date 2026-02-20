@@ -73,6 +73,7 @@ ${B("Options")}
   ${B("Output format:")}
       ${C("--no-categories")}                 flat list of all commits, no category grouping
       ${C("--no-contributors")}              hide contributors section
+      ${C("--title")} ${D("<title>")}                  custom changelog title
 `);
 }
 
@@ -92,6 +93,7 @@ const validFlags = new Set([
 	"skip-authors",
 	"no-categories",
 	"no-contributors",
+	"title",
 ]);
 
 // Simple Levenshtein distance for fuzzy matching
@@ -159,6 +161,7 @@ const { values, positionals } = (() => {
 				"skip-authors":             { type: "string" },
 				"no-categories":            { type: "boolean" },
 				"no-contributors":          { type: "boolean" },
+				"title":                    { type: "string" },
 			},
 			allowPositionals: true,
 		});
@@ -198,6 +201,7 @@ const includeNonConventional = values["include-non-conventional"] ?? false;
 const skipAuthors            = parseList(values["skip-authors"]);
 const noCategories           = values["no-categories"] ?? false;
 const noContributors         = values["no-contributors"] ?? false;
+const title                  = values.title;
 
 // Normalize skipAuthors to always include @
 const normalizeAuthor = (author: string) => author.startsWith("@") ? author : `@${author}`;
@@ -215,7 +219,7 @@ const config: Config | undefined =
 const spin = spinner(`Fetching commits for ${clr.bold(repo)}…`);
 
 try {
-	const changelog = await getDefaultChangelog({ base, head, name: repo }, { tag, hideContributors: noContributors }, config);
+	const changelog = await getDefaultChangelog({ base, head, name: repo }, { tag, hideContributors: noContributors, title }, config);
 
 	const parentDir = dirname(output);
 	if (parentDir !== "." && parentDir !== "") {

@@ -49,8 +49,6 @@ ${B("Options")}
   ${C("-h, --help")}                          show this help
   ${C("-o, --output")} ${D("<path>")}                 changelog output ${D("(default: CHANGELOG.md)")}
   ${C("-v, --version")} ${D("<version>")}             release tag
-  ${C("-n, --name")} ${D("<name>")}                   release name
-  ${C("-d, --date")} ${D("<date>")}                   release date ${D("(default: today)")}
   ${C("-a, --append")}                        append to existing changelog
       ${C("--auth")} ${D("<token>")}                  GitHub access token ${D("(or GITHUB_TOKEN env)")}
 
@@ -82,8 +80,6 @@ const validFlags = new Set([
 	"help", "h",
 	"output", "o",
 	"version", "v",
-	"name", "n",
-	"date", "d",
 	"append", "a",
 	"auth",
 	"include-patterns",
@@ -151,8 +147,6 @@ const { values, positionals } = (() => {
 				help:                       { type: "boolean", short: "h" },
 				output:                     { type: "string",  short: "o" },
 				version:                    { type: "string",  short: "v" },
-				name:                       { type: "string",  short: "n" },
-				date:                       { type: "string",  short: "d" },
 				append:                     { type: "boolean", short: "a" },
 				auth:                       { type: "string" },
 				"include-patterns":         { type: "string" },
@@ -192,8 +186,6 @@ const base   = positionals[1];
 const head   = positionals[2];
 const output = values.output ?? "CHANGELOG.md";
 const tag    = values.version;
-const name   = values.name;
-const date   = values.date;
 const append = values.append ?? false;
 
 const includePatterns        = parseList(values["include-patterns"]);
@@ -223,7 +215,7 @@ const config: Config | undefined =
 const spin = spinner(`Fetching commits for ${clr.bold(repo)}…`);
 
 try {
-	const changelog = await getDefaultChangelog({ base, head, name: repo }, { date, name, tag, hideContributors: noContributors }, config);
+	const changelog = await getDefaultChangelog({ base, head, name: repo }, { tag, hideContributors: noContributors }, config);
 
 	const parentDir = dirname(output);
 	if (parentDir !== "." && parentDir !== "") {

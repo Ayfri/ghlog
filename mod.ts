@@ -9,18 +9,12 @@ export async function getDefaultChangelog(
 		name: string;
 	},
 	release?: {
-		date?: string;
-		name?: string;
 		tag?: string;
 		hideContributors?: boolean;
 	},
 	config?: Config,
 ): Promise<string> {
 	const { changes, _meta } = await getChangeLog(repo.name, repo.base, repo.head, config);
-
-	const date = release?.date ?? new Date().toISOString().slice(0, 10);
-	const tag  = release?.tag ?? "UNRELEASED";
-	const title = release?.name ? `${tag} – ${release.name}` : tag;
 
 	const sections = changes.map(({ title, commits }) => {
 		const lines = [...new Set(
@@ -47,8 +41,6 @@ export async function getDefaultChangelog(
 		: "";
 
 	return [
-		`# ${title} (${date})`,
-		"",
 		...(sections.length ? sections : ["- No Changes were required."]),
 		"",
 		contributorsLine,

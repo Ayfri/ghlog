@@ -10,6 +10,8 @@ Changelog generator for GitHub repositories that automatically categorizes commi
 - Automatic commit categorization (feat, fix, docs, etc.)
 - Sectioned markdown output with linked commit SHAs
 - Configurable categories and contributor filtering
+- Advanced commit filtering by type, scope, patterns, and authors
+- Flat output mode without categories
 - CLI and programmatic API
 - Flexible ref ranges — any commit, tag, or branch
 - GitHub API authentication support
@@ -17,7 +19,7 @@ Changelog generator for GitHub repositories that automatically categorizes commi
 ## Installation
 
 ```bash
-git clone https://github.com/you/ghlog
+git clone https://github.com/Ayfri/ghlog
 cd ghlog
 bun install
 bun link          # makes `ghlog` available globally
@@ -27,6 +29,57 @@ Or run directly without installing:
 
 ```bash
 bun run /path/to/ghlog.ts owner/repo
+```
+
+### Global Installation
+
+#### Windows (PowerShell)
+
+```powershell
+# Clone the repository
+git clone https://github.com/Ayfri/ghlog
+cd ghlog
+
+# Install dependencies
+bun install
+
+# Build executable
+bun build ./ghlog.ts --compile --outfile ghlog.exe
+
+# Create local bin directory if it doesn't exist
+$localBin = "$HOME/.local/bin"
+if (-not (Test-Path -Path $localBin)) {
+    New-Item -ItemType Directory -Path $localBin
+}
+
+# Move executable to local bin
+Move-Item -Path "ghlog.exe" -Destination "$localBin/ghlog.exe" -Force
+
+# Add to PATH (add this to your PowerShell profile)
+$env:PATH += ";$localBin"
+```
+
+#### Linux/macOS
+
+```bash
+# Clone the repository
+git clone https://github.com/Ayfri/ghlog
+cd ghlog
+
+# Install dependencies
+bun install
+
+# Build executable
+bun build ./ghlog.ts --compile --outfile ghlog
+
+# Create local bin directory if it doesn't exist
+mkdir -p ~/.local/bin
+
+# Move executable to local bin
+mv ghlog ~/.local/bin/
+
+# Add to PATH (add this to your shell profile)
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Quick start
@@ -42,7 +95,16 @@ ghlog owner/repo v1.0.0 v2.0.0
 ghlog owner/repo -v v2.1.0 -o HISTORY.md
 
 # Append to an existing file
-ghlog owner/repo -a --name "My Release"
+ghlog owner/repo -a
+
+# Skip certain commit types and authors
+ghlog owner/repo --exclude-types "chore,test,style,docs" --skip-authors "@dependabot[bot]"
+
+# Flat list without categories
+ghlog owner/repo --no-categories --no-contributors
+
+# Custom title
+ghlog owner/repo --title "My Custom Changelog Title"
 ```
 
 ## CLI reference
@@ -55,18 +117,22 @@ Arguments
   head_ref  head git ref  (default: latest commit)
 
 Options
-  -h, --help                          show help
-  -o, --output <path>                 output file           (default: CHANGELOG.md)
-  -v, --version <version>             release tag
-  -n, --name <name>                   release name
-  -d, --date <date>                   release date          (default: today)
   -a, --append                        append to existing file
       --auth <token>                  GitHub access token
-      --include-patterns <patterns>   include commits matching regex (comma-separated)
       --exclude-patterns <patterns>   exclude commits matching regex (comma-separated)
-      --include-scopes <scopes>       include only commits with these scopes
-      --exclude-scopes <scopes>       exclude commits with these scopes
+      --exclude-scopes <scopes>       exclude commits with these scopes (comma-separated)
+      --exclude-types <types>         exclude commits with these types (comma-separated)
+  -h, --help                          show help
       --include-non-conventional      include non-conventional commits
+      --include-patterns <patterns>   include commits matching regex (comma-separated)
+      --include-scopes <scopes>       include only commits with these scopes (comma-separated)
+      --include-types <types>         include only commits with these types (comma-separated)
+      --no-categories                 flat list of all commits, no category grouping
+      --no-contributors               hide contributors section
+  -o, --output <path>                 output file           (default: CHANGELOG.md)
+      --skip-authors <authors>        exclude these authors from contributors (comma-separated @logins)
+      --title <title>                 custom changelog title
+  -v, --version <version>             release tag
 ```
 
 ### Environment variables
@@ -78,8 +144,6 @@ Options
 ## Output format
 
 ````markdown
-# v2.1.0 (2026-02-20)
-
 ### New Features
 
 - **`feat(auth)`**: add OAuth2 login flow [`a1b2c3d`](https://github.com/…)
@@ -104,7 +168,7 @@ import { getDefaultChangelog } from "./mod.ts";
 
 const md = await getDefaultChangelog(
   { name: "microsoft/vscode", base: "1.80.0", head: "1.81.0" },
-  { tag: "v1.81.0", name: "August 2023" },
+  { tag: "v1.81.0" },
 );
 console.log(md);
 ```
@@ -156,14 +220,17 @@ interface Config {
   commits: {
     excludePatterns?: string[];
     excludeScopes?: string[];
+    excludeTypes?: string[];
     includeNonConventional?: boolean;
     includePatterns?: string[];
     includeScopes?: string[];
+    includeTypes?: string[];
   };
   contributors: {
     exclude: string[];
     includeBots: boolean;
   };
+  noCategories?: boolean;
 }
 ```
 
@@ -197,12 +264,14 @@ const config: Config = {
   ],
   commits: {
     excludePatterns: ["wip|draft|temp"],
+    excludeTypes: ["chore", "test", "style"],
     includeScopes: ["ui", "api"],
   },
   contributors: {
     exclude: ["@dependabot"],
     includeBots: false,
   },
+  noCategories: false,
 };
 
 const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", config);
@@ -214,6 +283,8 @@ const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", 
 commits: {
   includePatterns: ["SECURITY|HOTFIX"],  // include commits matching any of these regexes
   excludePatterns: ["wip|draft|temp"],   // exclude commits matching any of these regexes
+  includeTypes:    ["feat", "fix"],      // include only these commit types
+  excludeTypes:    ["chore", "test"],    // exclude these commit types
   includeScopes:   ["ui", "api"],        // include only these scopes
   excludeScopes:   ["tests", "docs"],    // exclude these scopes
   includeNonConventional: false,         // include commits without a type prefix

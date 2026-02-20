@@ -1,0 +1,14 @@
+{
+  "name": "ghlog",
+  "version": "1.0.0",
+  "description": "Generate release notes based on GitHub commits",
+  "bin": {
+    "ghlog": "./ghlog.ts"
+  },
+  "dependencies": {
+    "octokit": "^5.0.5"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

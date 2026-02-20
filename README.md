@@ -1,335 +1,236 @@
 # ghlog
 
-[![Deno](https://img.shields.io/badge/deno-2.0.0-green.svg)](https://deno.com)
+[![Bun](https://img.shields.io/badge/bun-%23000000.svg?logo=bun)](https://bun.sh)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A powerful changelog generator for GitHub repositories that automatically categorizes commits using [Conventional Commits](https://www.conventionalcommits.org) specification.
+Changelog generator for GitHub repositories that automatically categorizes commits following the [Conventional Commits](https://www.conventionalcommits.org) specification.
 
-## ✨ Features
+## Features
 
-- 🤖 **Automatic categorization** - Groups commits by type (feat, fix, docs, etc.)
-- 🎨 **Rich formatting** - Beautiful markdown output with emojis and structured sections
-- 🔧 **Highly configurable** - Customize categories, emojis, and filtering rules
-- 🚀 **Multiple APIs** - Both high-level and low-level APIs for different use cases
-- 💻 **CLI & Library** - Use as a command-line tool or import as a module
-- 🏷️ **Flexible ranges** - Generate changelogs between any commits, tags, or branches
-- 📊 **Rich metadata** - Includes contributor stats, commit links, and comparison URLs
-- 🔒 **GitHub Integration** - Seamless GitHub API integration with authentication support
+- Automatic commit categorization (feat, fix, docs, etc.)
+- Sectioned markdown output with linked commit SHAs
+- Configurable categories and contributor filtering
+- CLI and programmatic API
+- Flexible ref ranges — any commit, tag, or branch
+- GitHub API authentication support
 
-## 📦 Installation
-
-### As a CLI Tool
+## Installation
 
 ```bash
-# Install globally
-deno install -A https://deno.land/x/ghlog/ghlog.ts
-
-# Or run directly without installation
-deno run -A https://deno.land/x/ghlog/ghlog.ts --help
+git clone https://github.com/you/ghlog
+cd ghlog
+bun install
+bun link          # makes `ghlog` available globally
 ```
 
-### As a Library
-
-```typescript
-import { getDefaultChangelog, getChangeLog } from "https://deno.land/x/ghlog/mod.ts";
-```
-
-## 🚀 Quick Start
-
-### CLI Usage
+Or run directly without installing:
 
 ```bash
-# Generate changelog for the latest release
-ghlog owner/repository
-
-# Generate changelog between specific tags
-ghlog owner/repository v1.0.0 v2.0.0
-
-# Generate changelog from last tag to specific commit
-ghlog owner/repository v1.0.0 abc123
-
-# Custom output file and version
-ghlog owner/repository -v v2.1.0 -o HISTORY.md
-
-# Append to existing changelog
-ghlog owner/repository -a --name "My Release"
+bun run /path/to/ghlog.ts owner/repo
 ```
 
-### Programmatic Usage
+## Quick start
 
-```typescript
-import { getDefaultChangelog } from "https://deno.land/x/ghlog/mod.ts";
+```bash
+# Changelog for the latest release
+ghlog owner/repo
 
-// Simple usage with default template
-const changelog = await getDefaultChangelog({
-  name: "microsoft/vscode",
-  base: "1.80.0",
-  head: "1.81.0"
-});
+# Between two tags
+ghlog owner/repo v1.0.0 v2.0.0
 
-console.log(changelog);
+# Custom output file and version tag
+ghlog owner/repo -v v2.1.0 -o HISTORY.md
+
+# Append to an existing file
+ghlog owner/repo -a --name "My Release"
 ```
 
-## 📖 API Reference
+## CLI reference
+
+```
+ghlog <owner/repo> [base_ref] [head_ref] [...options]
+
+Arguments
+  base_ref  base git ref  (default: latest tag or initial commit)
+  head_ref  head git ref  (default: latest commit)
+
+Options
+  -h, --help                          show help
+  -o, --output <path>                 output file           (default: CHANGELOG.md)
+  -v, --version <version>             release tag
+  -n, --name <name>                   release name
+  -d, --date <date>                   release date          (default: today)
+  -a, --append                        append to existing file
+      --auth <token>                  GitHub access token
+      --include-patterns <patterns>   include commits matching regex (comma-separated)
+      --exclude-patterns <patterns>   exclude commits matching regex (comma-separated)
+      --include-scopes <scopes>       include only commits with these scopes
+      --exclude-scopes <scopes>       exclude commits with these scopes
+      --include-non-conventional      include non-conventional commits
+```
+
+### Environment variables
+
+| Variable       | Description                               |
+|----------------|-------------------------------------------|
+| `GITHUB_TOKEN` | GitHub API token (alternative to `--auth`) |
+
+## Output format
+
+````markdown
+# v2.1.0 (2026-02-20)
+
+### New Features
+
+- **`feat(auth)`**: add OAuth2 login flow [`a1b2c3d`](https://github.com/…)
+
+### Bug Fixes
+
+- **`fix`**: resolve memory leak in cache [`e4f5g6h`](https://github.com/…)
+
+**Contributors**: @alice, @bob
+
+**Full changelog**: https://github.com/owner/repo/compare/v2.0.0..v2.1.0
+````
+
+## Programmatic API
 
 ### `getDefaultChangelog(repo, release?, config?)`
 
-High-level function that generates a formatted changelog using the default template.
+High-level — returns a formatted markdown string.
 
-**Parameters:**
-- `repo` - Repository information
-  - `name`: Repository in "owner/repo" format
-  - `base?`: Base commit/tag (optional)
-  - `head?`: Head commit/tag (optional)
-- `release?` - Release metadata
-  - `tag?`: Release tag
-  - `name?`: Release name
-  - `date?`: Release date
-- `config?`: Custom configuration (optional)
+```typescript
+import { getDefaultChangelog } from "./mod.ts";
 
-**Returns:** Formatted changelog string
+const md = await getDefaultChangelog(
+  { name: "microsoft/vscode", base: "1.80.0", head: "1.81.0" },
+  { tag: "v1.81.0", name: "August 2023" },
+);
+console.log(md);
+```
 
 ### `getChangeLog(repo, base?, head?, config?)`
 
-Low-level function that returns structured changelog data for custom processing.
+Low-level — returns structured data for custom processing.
 
-**Parameters:**
-- `repo`: Repository in "owner/repo" format
-- `base?`: Base commit/tag (optional)
-- `head?`: Head commit/tag (optional)
-- `config?`: Custom configuration (optional)
+```typescript
+import { getChangeLog } from "./mod.ts";
 
-**Returns:**
+const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0");
+
+for (const { title, commits } of changes) {
+  console.log(`${title}: ${commits.length} commits`);
+}
+```
+
+Return shape:
+
 ```typescript
 {
-  changes: Array<{
+  changes: {
+    commits: Commit[];
+    count: number;
     name: string;
     title: string;
-    emoji: string;
-    count: number;
-    commits: Commit[];
-  }>;
+  }[];
   _meta: {
-    repo: { owner: string; name: string; fullname: string };
-    commits: {
-      base: Commit;
-      head: Commit;
-      all: Commit[];
-      count: number;
-      groups: Record<string, Commit[]>;
-    };
-    config: { default: Config; input?: Config; final: Config };
-    contributors: string[];
+    commits: { all: Commit[]; base: Commit; count: number; groups: Record<string, Commit[]>; head: Commit };
     compareUrl: string;
+    config: { default: Config; final: Config; input?: Config };
+    contributors: string[];
+    repo: { fullname: string; name: string; owner: string };
   };
 }
 ```
 
-### `Config` Interface
+## Configuration
+
+### `Config` interface
 
 ```typescript
 interface Config {
-  categories: Array<{
-    name: string;    // Commit type to match
-    emoji: string;   // Emoji for the category
-    title: string;   // Display title
-  }>;
+  categories: {
+    name: string;   // commit type to match
+    title: string;  // section heading in the output
+  }[];
+  commits: {
+    excludePatterns?: string[];
+    excludeScopes?: string[];
+    includeNonConventional?: boolean;
+    includePatterns?: string[];
+    includeScopes?: string[];
+  };
   contributors: {
-    exclude: string[];    // GitHub usernames to exclude
-    includeBots: boolean; // Whether to include bot commits
+    exclude: string[];
+    includeBots: boolean;
   };
 }
 ```
 
-## ⚙️ Configuration
+### Default categories
 
-### Default Configuration
+| Type       | Section          |
+|------------|------------------|
+| `BREAKING` | Breaking Changes |
+| `build`    | Builds           |
+| `chore`    | Chores           |
+| `ci`       | CI/CD            |
+| `docs`     | Documentation    |
+| `feat`     | New Features     |
+| `fix`      | Bug Fixes        |
+| `perf`     | Performance      |
+| `refactor` | Refactors        |
+| `revert`   | Reverts          |
+| `style`    | Styles           |
+| `test`     | Tests            |
+
+### Custom configuration
 
 ```typescript
-const defaultConfig = {
+import { getChangeLog, type Config } from "./mod.ts";
+
+const config: Config = {
   categories: [
-    { name: "BREAKING", emoji: "💥", title: "Breaking Changes" },
-    { name: "feat", emoji: "🚀", title: "New Features" },
-    { name: "fix", emoji: "🐛", title: "Bug Fixes" },
-    { name: "docs", emoji: "📚", title: "Documentation" },
-    { name: "style", emoji: "🎨", title: "Styles" },
-    { name: "refactor", emoji: "♻️", title: "Refactoring" },
-    { name: "perf", emoji: "💨", title: "Performance" },
-    { name: "test", emoji: "🔬", title: "Tests" },
-    { name: "build", emoji: "👷", title: "Build System" },
-    { name: "ci", emoji: "✔️", title: "CI/CD" },
-    { name: "chore", emoji: "✏️", title: "Chores" },
-    { name: "revert", emoji: "⏪", title: "Reverts" }
+    { name: "feat",     title: "Features" },
+    { name: "fix",      title: "Fixes" },
+    { name: "security", title: "Security" },
   ],
-  contributors: {
-    exclude: ["@web-flow", "@ghost"],
-    includeBots: false
-  }
-};
-```
-
-### Custom Configuration Example
-
-```typescript
-import { getChangeLog, type Config } from "https://deno.land/x/ghlog/mod.ts";
-
-const customConfig: Config = {
-  categories: [
-    { name: "feat", emoji: "✨", title: "Features" },
-    { name: "fix", emoji: "🔧", title: "Fixes" },
-    { name: "security", emoji: "🔒", title: "Security" }
-  ],
-  contributors: {
-    exclude: ["@dependabot", "@renovate"],
-    includeBots: true
-  }
-};
-
-const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", customConfig);
-```
-
-### Commit Filtering
-
-The `commits` configuration object allows you to filter commits based on patterns and scopes:
-
-```typescript
-const filteredConfig: Config = {
-  categories: [...], // your categories
-  contributors: {...}, // your contributor settings
   commits: {
-    // Include commits that match these regex patterns
-    includePatterns: ["SECURITY", "BREAKING"],
-    // Exclude commits that match these regex patterns
-    excludePatterns: ["wip", "draft"],
-    // Include only commits with these scopes
-    includeScopes: ["ui", "api", "core"],
-    // Exclude commits with these scopes
-    excludeScopes: ["tests", "docs"],
-    // Whether to include non-conventional commits
-    includeNonConventional: false,
-  }
+    excludePatterns: ["wip|draft|temp"],
+    includeScopes: ["ui", "api"],
+  },
+  contributors: {
+    exclude: ["@dependabot"],
+    includeBots: false,
+  },
 };
+
+const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0", config);
 ```
 
-**Pattern Examples:**
-- `SECURITY|BUG|HOTFIX` - Include security-related commits
-- `^feat:` - Only include feature commits
-- `BREAKING` - Include breaking changes
-- `wip|draft|temp` - Exclude work-in-progress commits
+### Commit filtering
 
-**Scope Examples:**
-- `ui,frontend,components` - Only UI-related changes
-- `api,backend,server` - Only backend changes
-- `tests,docs` - Exclude testing and documentation
-
-## 📋 CLI Options
-
-| Option | Short | Default | Description |
-|--------|-------|---------|-------------|
-| `--help` | `-h` | | Show help information |
-| `--output` | `-o` | `CHANGELOG.md` | Output file location |
-| `--version` | `-v` | `UNRELEASED` | Release version tag |
-| `--date` | `-d` | Current date | Release date |
-| `--name` | `-n` | | Release name |
-| `--append` | `-a` | `false` | Append to existing changelog |
-| `--auth` | | | GitHub personal access token |
-| `--include-patterns` | | | Include commits matching these regex patterns (comma-separated) |
-| `--exclude-patterns` | | | Exclude commits matching these regex patterns (comma-separated) |
-| `--include-scopes` | | | Include only commits with these scopes (comma-separated) |
-| `--exclude-scopes` | | | Exclude commits with these scopes (comma-separated) |
-| `--include-non-conventional` | | `false` | Include commits that don't follow conventional commit format |
-
-### Environment Variables
-
-- `GITHUB_TOKEN` - GitHub API token (alternative to `--auth`)
-
-## 🎯 Examples
-
-### Basic CLI Usage
-
-```bash
-# Generate changelog for latest changes
-ghlog microsoft/vscode
-
-# Generate changelog between versions
-ghlog facebook/react v18.0.0 v18.1.0
-
-# Custom output and version
-ghlog vercel/next.js -v v14.0.0 -o RELEASES.md
-
-# Append to existing file
-ghlog denoland/deno -a --name "Deno 1.40"
+```typescript
+commits: {
+  includePatterns: ["SECURITY|HOTFIX"],  // include commits matching any of these regexes
+  excludePatterns: ["wip|draft|temp"],   // exclude commits matching any of these regexes
+  includeScopes:   ["ui", "api"],        // include only these scopes
+  excludeScopes:   ["tests", "docs"],    // exclude these scopes
+  includeNonConventional: false,         // include commits without a type prefix
+}
 ```
 
-### Advanced CLI Usage
+## Authentication
 
 ```bash
-# Using GitHub token for private repos
-ghlog owner/private-repo --auth ghp_1234567890abcdef
+# Via flag
+ghlog owner/private-repo --auth ghp_your_token
 
-# Custom date and detailed release info
-ghlog owner/repo -v v2.1.0 -n "Amazing Release" -d "2024-01-15"
-
-# Filter commits by patterns
-ghlog owner/repo --include-patterns "SECURITY|BUG" --exclude-patterns "wip|draft"
-
-# Filter by scopes
-ghlog owner/repo --include-scopes "ui,api" --exclude-scopes "tests,docs"
-
-# Include non-conventional commits
-ghlog owner/repo --include-non-conventional
-```
-
-## 🔍 Conventional Commits Support
-
-`ghlog` automatically categorizes commits based on Conventional Commits specification:
-
-- `feat:` → New Features 🚀
-- `fix:` → Bug Fixes 🐛
-- `docs:` → Documentation 📚
-- `style:` → Code Style 🎨
-- `refactor:` → Refactoring ♻️
-- `perf:` → Performance 💨
-- `test:` → Tests 🔬
-- `build:` → Build System 👷
-- `ci:` → CI/CD ✔️
-- `chore:` → Chores ✏️
-- `revert:` → Reverts ⏪
-
-### Breaking Changes
-
-- `feat!:` or `fix!:` → Breaking Changes 💥
-- `BREAKING CHANGE:` in commit body → Breaking Changes 💥
-
-## 🔒 Authentication
-
-For private repositories or to avoid rate limits, provide a GitHub token:
-
-```bash
-# CLI
-ghlog owner/private-repo --auth ghp_your_token_here
-
-# Environment variable
-export GITHUB_TOKEN=ghp_your_token_here
+# Via environment variable
+export GITHUB_TOKEN=ghp_your_token
 ghlog owner/private-repo
 ```
 
-## 📊 Output Example
+## License
 
-```
-# Changelog
-
-**feat:** Add dark mode support ([a1b2c3d](https://github.com/owner/repo/commit/a1b2c3d))
-**feat:** Implement user authentication ([e4f5g6h](https://github.com/owner/repo/commit/e4f5g6h))
-**fix:** Resolve memory leak in component ([i7j8k9l](https://github.com/owner/repo/commit/i7j8k9l))
-
-**Full changelog**: https://github.com/owner/repo/compare/v1.0.0..v1.1.0
-```
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit issues and pull requests.
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+[MIT](LICENSE)

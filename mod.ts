@@ -1,57 +1,57 @@
 import {getChangeLog, type Config} from './src/main.ts';
 
-// Re-export main functionality
 export {getChangeLog, type Config} from './src/main.ts';
 
-/**
- * Generate a formatted changelog using the default template
- * @param repo Repository information with name and optional base/head refs
- * @param release Optional release information (tag, name, date)
- * @param config Optional changelog configuration
- * @returns Formatted changelog as a string
- */
 export async function getDefaultChangelog(
 	repo: {
-		name: string;
 		base?: string;
 		head?: string;
+		name: string;
 	},
 	release?: {
-		tag?: string;
-		name?: string;
 		date?: string;
+		name?: string;
+		tag?: string;
 	},
 	config?: Config,
 ): Promise<string> {
-	const changelog = await getChangeLog(repo.name, repo.base, repo.head, config);
+	const { changes, _meta } = await getChangeLog(repo.name, repo.base, repo.head, config);
 
-	return `
+	const date = release?.date ?? new Date().toISOString().slice(0, 10);
+	const tag  = release?.tag ?? "UNRELEASED";
+	const title = release?.name ? `${tag} – ${release.name}` : tag;
 
-# Changelog
-
-${
-		[...new Set(changelog._meta.commits.all
-			.map(commit => {
-				const partsRegex = /^([a-z]+)(?:\((.+)\))?:\s?(.+)$/s;
-
-				const parts = partsRegex.exec(commit.message);
-				let [type, scope, subject] = parts ? parts.slice(1) : ['', '', commit.message];
-				subject = subject.replace(/\s*Closes (#\d+(?:,\s+#\d+)*)\.?/g, ' $1');
-
-				const prefix = type ? `**\`${type}${scope ? `(${scope})` : ''}\`**: ` : '';
-
-				return `- ${prefix}${subject} ${changelog._meta.commits.all
+	const sections = changes.map(({ title, commits }) => {
+		const lines = [...new Set(
+			commits.map(commit => {
+				const subject = (commit.subject ?? commit.message.split("\n")[0])
+					.replace(/\s*Closes (#\d+(?:,\s+#\d+)*)\.?/g, " $1")
+					.trim();
+				const scope  = commit.scope ? `(${commit.scope})` : "";
+				const prefix = commit.type ? `**\`${commit.type}${scope}\`**: ` : "";
+				const shas   = commits
 					.filter(c => c.message === commit.message)
-					.map(commit => commit.shortSha)
+					.map(c => `[\`${c.shortSha}\`](${c.url})`)
 					.sort()
-					.join(' ')
-				}`;
+					.join(" ");
+				return `- ${prefix}${subject} ${shas}`.trimEnd();
 			}),
-		).values()]
-			.sort()
-			.join('\n')
-	}
+		)].sort().join("\n");
 
-**Full changelog**: ${changelog._meta.compareUrl}${release?.tag}
-`;
+		return `### ${title}\n\n${lines}`;
+	});
+
+	const contributorsLine = _meta.contributors.length
+		? `\n**Contributors**: ${_meta.contributors.join(", ")}\n`
+		: "";
+
+	return [
+		`# ${title} (${date})`,
+		"",
+		...sections,
+		"",
+		contributorsLine,
+		`**Full changelog**: ${_meta.compareUrl}${release?.tag ?? ""}`,
+		"",
+	].join("\n");
 }

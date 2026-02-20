@@ -1,47 +1,24 @@
 import {getCommits, getNewestTag, groupCommits, processCommit} from "./utils.ts";
 import type {Commit, RawCommit} from "./utils.ts";
 
-/**
- * Configuration interface for customizing changelog generation
- */
 export interface Config {
-	/** Array of commit categories with their display properties */
 	categories: {
-		/** The commit type to match (e.g., "feat", "fix", "BREAKING") */
 		name: string;
-		/** Emoji to display for this category */
-		emoji: string;
-		/** Human-readable title for this category */
 		title: string;
 	}[];
-	/** Contributor filtering options */
-	contributors: {
-		/** Array of GitHub usernames to exclude from contributor list */
-		exclude: string[];
-		/** Whether to include bot commits in the changelog */
-		includeBots: boolean;
-	};
-	/** Commit filtering options */
 	commits: {
-		/** Include commits that match these patterns (regex strings) */
-		includePatterns?: string[];
-		/** Exclude commits that match these patterns (regex strings) */
 		excludePatterns?: string[];
-		/** Include only commits with these scopes (array of scope names) */
-		includeScopes?: string[];
-		/** Exclude commits with these scopes (array of scope names) */
 		excludeScopes?: string[];
-		/** Whether to include commits that don't follow conventional commit format */
 		includeNonConventional?: boolean;
+		includePatterns?: string[];
+		includeScopes?: string[];
+	};
+	contributors: {
+		exclude: string[];
+		includeBots: boolean;
 	};
 }
 
-/**
- * Filters commits based on the provided configuration
- * @param commits Array of raw commits to filter
- * @param config Configuration containing filtering options
- * @returns Filtered array of raw commits
- */
 function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
 	const { commits: commitConfig } = config;
 
@@ -57,7 +34,7 @@ function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
 		if (isConventional) {
 			const match = commit.message.match(/^([a-z]+)(?:\((.+)\))?:/);
 			if (match) {
-				const [, type, scope] = match;
+				const [, _type, scope] = match;
 
 				// Check scope inclusion/exclusion
 				if (commitConfig.includeScopes && commitConfig.includeScopes.length > 0) {
@@ -103,98 +80,30 @@ function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
 	});
 }
 
-/**
- * Default changelog configuration
- */
 export const defaultConfig: Config = {
 	categories: [
-		{
-			name: "BREAKING",
-			emoji: "💥",
-			title: "Breaking Changes",
-		},
-		{
-			name: "feat",
-			emoji: "🚀",
-			title: "New Features",
-		},
-		{
-			name: "fix",
-			emoji: "🐛",
-			title: "Bug fixes",
-		},
-		{
-			name: "docs",
-			emoji: "📚",
-			title: "Documentation",
-		},
-		{
-			name: "style",
-			emoji: "🎨",
-			title: "Styles",
-		},
-		{
-			name: "refactor",
-			emoji: "♻️",
-			title: "Refactors",
-		},
-		{
-			name: "perf",
-			emoji: "💨",
-			title: "Performance",
-		},
-		{
-			name: "test",
-			emoji: "🔬",
-			title: "Tests",
-		},
-		{
-			name: "build",
-			emoji: "👷",
-			title: "Builds",
-		},
-		{
-			name: "ci",
-			emoji: "✔️",
-			title: "CI/CD",
-		},
-		{
-			name: "chore",
-			emoji: "✏️",
-			title: "Chores",
-		},
-		{
-			name: "revert",
-			emoji: "⏪",
-			title: "Reverts",
-		},
+		{ name: "BREAKING", title: "Breaking Changes" },
+		{ name: "build",    title: "Builds" },
+		{ name: "chore",    title: "Chores" },
+		{ name: "ci",       title: "CI/CD" },
+		{ name: "docs",     title: "Documentation" },
+		{ name: "feat",     title: "New Features" },
+		{ name: "fix",      title: "Bug Fixes" },
+		{ name: "perf",     title: "Performance" },
+		{ name: "refactor", title: "Refactors" },
+		{ name: "revert",   title: "Reverts" },
+		{ name: "style",    title: "Styles" },
+		{ name: "test",     title: "Tests" },
 	],
+	commits: {
+		includeNonConventional: false,
+	},
 	contributors: {
 		exclude: ["@web-flow", "@ghost"],
 		includeBots: false,
 	},
-	commits: {
-		includeNonConventional: false,
-	},
 };
 
-/**
- * Generates a comprehensive changelog with grouped commits and metadata
- *
- * @param repo - Repository name in format "owner/repo"
- * @param base - Git reference (tag, branch, or commit SHA) for the base commit.
- *               If not provided, uses the latest tag or repository's first commit
- * @param head - Git reference (tag, branch, or commit SHA) for the head commit.
- *               If not provided, uses the latest commit
- * @param config - Optional configuration to customize categories and filtering
- * @returns Object containing categorized changes and metadata about the generation
- *
- * @example
- * ```typescript
- * const { changes, _meta } = await getChangeLog("microsoft/vscode", "1.80.0", "1.81.0");
- * console.log(`Found ${changes.length} categories with ${changes.reduce((sum, c) => sum + c.count, 0)} commits`);
- * ```
- */
 export async function getChangeLog(repo: string, base?: string, head?: string, config?: Config) {
 	const [owner, repository] = repo.split("/");
 
@@ -216,31 +125,22 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 	const groups: Record<string, Commit[]> = groupCommits(commits, filters);
 
 	const changes: {
+		commits: Commit[];
+		count: number;
 		name: string;
 		title: string;
-		emoji: string;
-		count: number;
-		commits: Commit[];
 	}[] = [];
-
-	const allCommits: Commit[] = [];
 
 	const authors: string[] = [];
 
-	configuration.categories.forEach(({
-		                                  name,
-		                                  title,
-		                                  emoji,
-	                                  }) => {
+	configuration.categories.forEach(({ name, title }) => {
 		if (groups[name].length) {
-			groups[name].forEach(({author}) => authors.push(author));
-			allCommits.push(...groups[name]);
+			groups[name].forEach(({ author }) => authors.push(author));
 			changes.push({
+				commits: groups[name],
+				count: groups[name].length,
 				name,
 				title,
-				emoji,
-				count: groups[name].length,
-				commits: groups[name],
 			});
 		}
 	});
@@ -260,26 +160,26 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 
 	const latestTag = await getNewestTag(owner, repository);
 
-	const _meta= {
-		repo: {
-			owner: owner,
-			name: repository,
-			fullname: repo,
-		},
+	const _meta = {
 		commits: {
-			base: processCommit(baseCommit),
-			head: processCommit(headCommit),
 			all: commits,
+			base: processCommit(baseCommit),
 			count: commits.length,
 			groups,
+			head: processCommit(headCommit),
 		},
+		compareUrl: `https://github.com/${repo}/compare/${latestTag}..`,
 		config: {
 			default: defaultConfig,
-			input: config,
 			final: configuration,
+			input: config,
 		},
 		contributors: getContributors(authors),
-	    compareUrl: `https://github.com/${repo}/compare/${latestTag}..`
+		repo: {
+			fullname: repo,
+			name: repository,
+			owner,
+		},
 	};
 
 	return {

@@ -1,25 +1,29 @@
-import {Octokit, parseCommit, parseArgs} from './deps.ts';
+import { Octokit } from "octokit";
 
-/**
- * Retrieves the GitHub API authentication token from CLI arguments or environment variables
- * @returns GitHub API token if available, undefined otherwise
- * @private
- */
-function getGitHubToken(): string | undefined {
-	return parseArgs(Deno.args).auth ?? Deno.env.get("GITHUB_TOKEN");
+// Lazily initialised so --auth can be set on process.env before the first API call
+let _octokit: Octokit | null = null;
+const getOctokit = () => (_octokit ??= new Octokit({ auth: process.env.GITHUB_TOKEN }));
+
+function parseConventionalCommit(message: string) {
+	const match = /^([a-z]+)(?:\((.+?)\))?!?: (.+)/s.exec(message);
+	if (!match) return { type: null, scope: null, subject: null, header: message.split("\n")[0], body: null };
+	const [, type, scope, rest] = match;
+	return {
+		type,
+		scope: scope ?? null,
+		subject: rest.split("\n")[0],
+		header: message.split("\n")[0],
+		body: message.split("\n").slice(2).join("\n") || null,
+	};
 }
 
 /**
  * Raw commit data as returned by the GitHub API
  */
 export interface RawCommit {
-	/** Full commit SHA */
 	sha: string;
-	/** GitHub URL to the commit */
 	url: string;
-	/** GitHub username or name of the commit author */
 	author: string;
-	/** Raw commit message */
 	message: string;
 }
 
@@ -27,40 +31,22 @@ export interface RawCommit {
  * Processed commit with parsed conventional commit information
  */
 export interface Commit {
-	/** Full commit SHA */
 	sha: string;
-	/** Shortened commit SHA (first 7 characters) */
 	shortSha: string;
-	/** GitHub URL to the commit */
 	url: string;
-	/** GitHub username or name of the commit author */
 	author: string;
-	/** Conventional commit type (feat, fix, docs, etc.) */
 	type?: string;
-	/** Conventional commit scope (optional) */
 	scope?: string;
-	/** Conventional commit subject line */
 	subject?: string;
-	/** Conventional commit header (type[scope]: subject) */
 	header?: string;
-	/** Conventional commit body (optional) */
 	body?: string;
-	/** Original raw commit message */
 	message: string;
 }
 
-const octokit = new Octokit({auth: getGitHubToken()});
 
-/**
- * Retrieves the commit hash that a given tag points to
- * @param owner - GitHub username or organization name
- * @param repo - Repository name
- * @param tag - Tag name to resolve to a commit hash
- * @returns The commit hash that the tag points to
- * @throws Error if the tag is not found or is invalid
- */
+
 export async function getTagCommit(owner: string, repo: string, tag: string): Promise<string> {
-	const {data: tagRef} = await octokit.request("GET /repos/{owner}/{repo}/git/refs/tags/{tag}", {
+	const {data: tagRef} = await getOctokit().request("GET /repos/{owner}/{repo}/git/refs/tags/{tag}", {
 		owner,
 		repo,
 		tag,
@@ -68,7 +54,7 @@ export async function getTagCommit(owner: string, repo: string, tag: string): Pr
 
 	if (tagRef.object.type == "commit") return tagRef.object.sha;
 
-	const {data: tagDetails} = await octokit.request("GET /repos/{owner}/{repo}/git/tags/{tag}", {
+	const {data: tagDetails} = await getOctokit().request("GET /repos/{owner}/{repo}/git/tags/{tag}", {
 		owner,
 		repo,
 		tag: tagRef.object.sha,
@@ -76,17 +62,11 @@ export async function getTagCommit(owner: string, repo: string, tag: string): Pr
 	return tagDetails.object.sha;
 }
 
-/**
- * Get the commit hash of oldest commit in a given repo
- * @param owner username of repo owner
- * @param repo repo name
- * @returns commit hash
- */
 export async function getOldestCommit(owner: string, repo: string): Promise<string> {
 	const {
 		data: commits,
 		headers: {link},
-	} = await octokit.request("GET /repos/{owner}/{repo}/commits", {
+	} = await getOctokit().request("GET /repos/{owner}/{repo}/commits", {
 		owner,
 		repo,
 	});
@@ -94,7 +74,7 @@ export async function getOldestCommit(owner: string, repo: string): Promise<stri
 	const [, lastPage] = /page=([0-9]+)>; rel="last"/.exec(link ?? "") ?? [];
 
 	if (lastPage) {
-		const {data} = await octokit.request("GET /repos/{owner}/{repo}/commits", {
+		const {data} = await getOctokit().request("GET /repos/{owner}/{repo}/commits", {
 			owner,
 			repo,
 			page: Number(lastPage),
@@ -105,14 +85,8 @@ export async function getOldestCommit(owner: string, repo: string): Promise<stri
 	}
 }
 
-/**
- * Get commit hash of the newest commit in a given repo
- * @param owner username of repo owner
- * @param repo repo name
- * @returns commit hash
- */
 export async function getNewestCommit(owner: string, repo: string): Promise<string> {
-	const {data} = await octokit.request("GET /repos/{owner}/{repo}/commits", {
+	const {data} = await getOctokit().request("GET /repos/{owner}/{repo}/commits", {
 		owner,
 		repo,
 	});
@@ -120,15 +94,9 @@ export async function getNewestCommit(owner: string, repo: string): Promise<stri
 	return data[0].sha;
 }
 
-/**
- * Get name of the newest tag in a given repo
- * @param owner username of repo owner
- * @param repo repo name
- * @returns tag name
- */
 export async function getNewestTag(owner: string, repo: string): Promise<string | undefined> {
 	try {
-		const {data} = await octokit.request("GET /repos/{owner}/{repo}/releases/latest", {
+		const {data} = await getOctokit().request("GET /repos/{owner}/{repo}/releases/latest", {
 			owner,
 			repo,
 		});
@@ -139,22 +107,6 @@ export async function getNewestTag(owner: string, repo: string): Promise<string 
 	}
 }
 
-/**
- * Fetches commits between two references from a GitHub repository
- *
- * @param owner - GitHub username or organization name
- * @param repo - Repository name
- * @param base - Base reference (tag, branch, or commit SHA). If not provided, uses latest tag or first commit
- * @param head - Head reference (tag, branch, or commit SHA). If not provided, uses latest commit
- * @returns Object containing base commit, head commit, and array of commits between them
- * @throws Error if no new commits are found between the references
- *
- * @example
- * ```typescript
- * const { commits, base, head } = await getCommits("microsoft", "vscode", "1.80.0", "1.81.0");
- * console.log(`Found ${commits.length} commits between ${base.sha} and ${head.sha}`);
- * ```
- */
 export async function getCommits(owner: string, repo: string, base?: string, head?: string): Promise<{
 	head: RawCommit;
 	base: RawCommit;
@@ -174,7 +126,7 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 
 	const headCommit: string = head ? await getTagCommit(owner, repo, head) : await getNewestCommit(owner, repo);
 
-	const {data} = await octokit.request("GET /repos/{owner}/{repo}/compare/{base}...{head}", {
+	const {data} = await getOctokit().request("GET /repos/{owner}/{repo}/compare/{base}...{head}", {
 		owner,
 		repo,
 		base: baseCommit,
@@ -183,7 +135,7 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 
 	const commits: RawCommit[] = [];
 
-	// deno-lint-ignore no-explicit-any
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const getCommitAuthor = (commit: any): string => {
 		if (commit.author) {
 			return `@${commit.author.login}`;
@@ -234,19 +186,9 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 	};
 }
 
-/**
- * Extract metadata from `RawCommit` message
- * @param commits `RawCommit`
- * @returns `Commit` with extended metadata
- */
 export function processCommit(commit: RawCommit): Commit {
-	const {
-		sha,
-		message,
-		author,
-		url,
-	} = commit;
-	const parsedCommit = parseCommit(message);
+	const { sha, message, author, url } = commit;
+	const parsedCommit = parseConventionalCommit(message);
 
 	return {
 		sha,
@@ -262,12 +204,6 @@ export function processCommit(commit: RawCommit): Commit {
 	};
 }
 
-/**
- * Group `Commit`s together based on types
- * @param commits array of `Commit`s
- * @param filters array of filters to group commits
- * @returns array of groups of `Commit`s
- */
 export function groupCommits(commits: Commit[], filters: string[]) {
 	const grouped: Record<string, Commit[]> = {_misc: []};
 

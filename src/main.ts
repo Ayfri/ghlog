@@ -9,14 +9,17 @@ export interface Config {
 	commits: {
 		excludePatterns?: string[];
 		excludeScopes?: string[];
+		excludeTypes?: string[];
 		includeNonConventional?: boolean;
 		includePatterns?: string[];
 		includeScopes?: string[];
+		includeTypes?: string[];
 	};
 	contributors: {
 		exclude: string[];
 		includeBots: boolean;
 	};
+	noCategories?: boolean;
 }
 
 function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
@@ -34,7 +37,20 @@ function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
 		if (isConventional) {
 			const match = commit.message.match(/^([a-z]+)(?:\((.+)\))?:/);
 			if (match) {
-				const [, _type, scope] = match;
+				const [, type, scope] = match;
+
+				// Check type inclusion/exclusion
+				if (commitConfig.includeTypes && commitConfig.includeTypes.length > 0) {
+					if (!commitConfig.includeTypes.includes(type)) {
+						return false;
+					}
+				}
+
+				if (commitConfig.excludeTypes && commitConfig.excludeTypes.length > 0) {
+					if (commitConfig.excludeTypes.includes(type)) {
+						return false;
+					}
+				}
 
 				// Check scope inclusion/exclusion
 				if (commitConfig.includeScopes && commitConfig.includeScopes.length > 0) {
@@ -109,6 +125,11 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 
 	const configuration: Config = Object.assign({}, defaultConfig, config);
 
+	// When noCategories is set, include non-conventional commits automatically
+	if (configuration.noCategories) {
+		configuration.commits = { ...configuration.commits, includeNonConventional: true };
+	}
+
 	const {
 		commits: rawCommits,
 		base: baseCommit,
@@ -133,17 +154,29 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 
 	const authors: string[] = [];
 
-	configuration.categories.forEach(({ name, title }) => {
-		if (groups[name].length) {
-			groups[name].forEach(({ author }) => authors.push(author));
+	if (configuration.noCategories) {
+		commits.forEach(({ author }) => authors.push(author));
+		if (commits.length) {
 			changes.push({
-				commits: groups[name],
-				count: groups[name].length,
-				name,
-				title,
+				commits,
+				count: commits.length,
+				name: "_all",
+				title: "Changes",
 			});
 		}
-	});
+	} else {
+		configuration.categories.forEach(({ name, title }) => {
+			if (groups[name].length) {
+				groups[name].forEach(({ author }) => authors.push(author));
+				changes.push({
+					commits: groups[name],
+					count: groups[name].length,
+					name,
+					title,
+				});
+			}
+		});
+	}
 
 	const getContributors = (allContributors: string[]) => {
 		const contributors = new Set(allContributors);

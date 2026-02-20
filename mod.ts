@@ -12,6 +12,7 @@ export async function getDefaultChangelog(
 		date?: string;
 		name?: string;
 		tag?: string;
+		hideContributors?: boolean;
 	},
 	config?: Config,
 ): Promise<string> {
@@ -41,14 +42,14 @@ export async function getDefaultChangelog(
 		return `### ${title}\n\n${lines}`;
 	});
 
-	const contributorsLine = _meta.contributors.length
+	const contributorsLine = !release?.hideContributors && _meta.contributors.length
 		? `\n**Contributors**: ${_meta.contributors.join(", ")}\n`
 		: "";
 
 	return [
 		`# ${title} (${date})`,
 		"",
-		...sections,
+		...(sections.length ? sections : ["- No Changes were required."]),
 		"",
 		contributorsLine,
 		`**Full changelog**: ${_meta.compareUrl}${release?.tag ?? ""}`,

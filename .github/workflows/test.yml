@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: ['nestdotland/nest', 'denoland/deno', 'nodejs/node']
+        repo: ['oven-sh/bun', 'denoland/deno', 'nodejs/node']
 
     steps:
       - name: Checkout

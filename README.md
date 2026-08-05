@@ -14,7 +14,7 @@ Changelog generator for GitHub repositories that automatically categorizes commi
 - Advanced commit filtering by type, scope, patterns, and authors
 - Flat output mode without categories
 - CLI and programmatic API
-- Flexible ref ranges — any commit, tag, or branch
+- Flexible ref ranges, any commit, tag, or branch
 - GitHub API authentication support
 
 ## Installation
@@ -32,55 +32,26 @@ Or run directly without installing:
 bun run /path/to/ghlog.ts owner/repo
 ```
 
-### Global Installation
+### Global installation (standalone binary)
 
-#### Windows (PowerShell)
-
-```powershell
-# Clone the repository
-git clone https://github.com/Ayfri/ghlog
-cd ghlog
-
-# Install dependencies
-bun install
-
-# Build executable
-bun build ./ghlog.ts --compile --outfile ghlog.exe
-
-# Create local bin directory if it doesn't exist
-$localBin = "$HOME/.local/bin"
-if (-not (Test-Path -Path $localBin)) {
-    New-Item -ItemType Directory -Path $localBin
-}
-
-# Move executable to local bin
-Move-Item -Path "ghlog.exe" -Destination "$localBin/ghlog.exe" -Force
-
-# Add to PATH (add this to your PowerShell profile)
-$env:PATH += ";$localBin"
-```
-
-#### Linux/macOS
+Compiles a standalone executable and drops it into `~/.local/bin` (make sure that's on your `PATH`).
 
 ```bash
-# Clone the repository
 git clone https://github.com/Ayfri/ghlog
 cd ghlog
-
-# Install dependencies
 bun install
+```
 
-# Build executable
+```powershell
+# Windows (PowerShell)
+./install.ps1
+```
+
+```bash
+# Linux/macOS
 bun build ./ghlog.ts --compile --outfile ghlog
-
-# Create local bin directory if it doesn't exist
 mkdir -p ~/.local/bin
-
-# Move executable to local bin
 mv ghlog ~/.local/bin/
-
-# Add to PATH (add this to your shell profile)
-export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Quick start
@@ -165,7 +136,7 @@ gets filtered out, the output body is just `- No changes were required.` instead
 
 ### `getDefaultChangelog(repo, release?, config?)`
 
-High-level — returns a formatted markdown string.
+High-level, returns a formatted markdown string.
 
 ```typescript
 import { getDefaultChangelog } from "./mod.ts";
@@ -179,7 +150,7 @@ console.log(md);
 
 ### `getChangeLog(repo, base?, head?, config?)`
 
-Low-level — returns structured data for custom processing.
+Low-level, returns structured data for custom processing.
 
 ```typescript
 import { getChangeLog } from "./mod.ts";

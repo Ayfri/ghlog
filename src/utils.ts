@@ -139,7 +139,8 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 
 	const commits: RawCommit[] = [];
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// GitHub's commit author can be a full user, an empty object (unlinked account), or null - too
+	// variable to type cleanly against the compare API response, hence the `any` here.
 	const getCommitAuthor = (commit: any): string => {
 		if (commit.author) {
 			return `@${commit.author.login}`;

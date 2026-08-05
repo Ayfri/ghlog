@@ -5,15 +5,18 @@ let _octokit: Octokit | null = null;
 const getOctokit = () => (_octokit ??= new Octokit({ auth: process.env.GITHUB_TOKEN }));
 
 function parseConventionalCommit(message: string) {
-	const match = /^([a-z]+)(?:\((.+?)\))?!?: (.+)/s.exec(message);
-	if (!match) return { type: null, scope: null, subject: null, header: message.split("\n")[0], body: null };
-	const [, type, scope, rest] = match;
+	const match = /^([a-z]+)(?:\((.+?)\))?(!)?: (.+)/s.exec(message);
+	if (!match) return { type: null, scope: null, subject: null, header: message.split("\n")[0], body: null, breaking: false };
+	const [, type, scope, bang, rest] = match;
+	const body = message.split("\n").slice(2).join("\n") || null;
+	const breaking = Boolean(bang) || /^BREAKING[ -]CHANGE:/m.test(body ?? "");
 	return {
 		type,
 		scope: scope ?? null,
 		subject: rest.split("\n")[0],
 		header: message.split("\n")[0],
-		body: message.split("\n").slice(2).join("\n") || null,
+		body,
+		breaking,
 	};
 }
 
@@ -40,6 +43,7 @@ export interface Commit {
 	subject?: string;
 	header?: string;
 	body?: string;
+	breaking: boolean;
 	message: string;
 }
 
@@ -113,8 +117,8 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 	commits: RawCommit[];
 }> {
 	const isCommitHash = (ref: string) => {
-		const shortHashExp = /([a-f0-9]{7})/;
-		const longHashExp = /([a-f0-9]{40})/;
+		const shortHashExp = /^[a-f0-9]{7}$/;
+		const longHashExp = /^[a-f0-9]{40}$/;
 		return shortHashExp.test(ref) || longHashExp.test(ref);
 	};
 
@@ -161,12 +165,14 @@ export async function getCommits(owner: string, repo: string, base?: string, hea
 		});
 	}
 
-	// Construct base and head commits from the comparison data
+	// Construct base and head commits from the comparison data. When base and head are identical
+	// (e.g. re-tagging with no new commits since the last release), GitHub returns an empty
+	// `commits` array with status "identical" - that's a valid "nothing changed" result, not an error.
 	const baseCommitData = data.base_commit;
-	const headCommitData = data.commits[data.commits.length - 1];
+	const headCommitData = data.commits.length ? data.commits[data.commits.length - 1] : baseCommitData;
 
 	if (!baseCommitData || !headCommitData) {
-		throw new Error(`No new commits found from last release on ${owner}/${repo}`);
+		throw new Error(`Could not resolve commits to compare on ${owner}/${repo}`);
 	}
 
 	return {
@@ -200,6 +206,7 @@ export function processCommit(commit: RawCommit): Commit {
 		subject: parsedCommit.subject ?? undefined,
 		header: parsedCommit.header ?? undefined,
 		body: parsedCommit.body ?? undefined,
+		breaking: parsedCommit.breaking,
 		message,
 	};
 }
@@ -219,7 +226,9 @@ export function groupCommits(commits: Commit[], filters: string[]) {
 			return 0;
 		})
 		.forEach((commit) => {
-			if (commit.type && filters.includes(commit.type)) {
+			if (commit.breaking && filters.includes("BREAKING")) {
+				grouped.BREAKING.push(commit);
+			} else if (commit.type && filters.includes(commit.type)) {
 				grouped[commit.type].push(commit);
 			} else {
 				grouped._misc.push(commit);

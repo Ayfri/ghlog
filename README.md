@@ -139,7 +139,7 @@ gets filtered out, the output body is just `- No changes were required.` instead
 High-level, returns a formatted markdown string.
 
 ```typescript
-import { getDefaultChangelog } from "./mod.ts";
+import { getDefaultChangelog } from "./index.ts";
 
 const md = await getDefaultChangelog(
   { name: "microsoft/vscode", base: "1.80.0", head: "1.81.0" },
@@ -153,7 +153,7 @@ console.log(md);
 Low-level, returns structured data for custom processing.
 
 ```typescript
-import { getChangeLog } from "./mod.ts";
+import { getChangeLog } from "./index.ts";
 
 const { changes, _meta } = await getChangeLog("owner/repo", "v1.0.0", "v2.0.0");
 
@@ -232,7 +232,7 @@ A commit lands in `BREAKING` instead of its usual type section when its header h
 ### Custom configuration
 
 ```typescript
-import { getChangeLog, type Config } from "./mod.ts";
+import { getChangeLog, type Config } from "./index.ts";
 
 const config: Config = {
   categories: [

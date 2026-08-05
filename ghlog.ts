@@ -1,9 +1,8 @@
 import { parseArgs } from "util";
 import { dirname } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { getDefaultChangelog, type Config } from "./mod.ts";
+import { getDefaultChangelog, type Config } from "./index.ts";
 
-// ── ANSI colors (stderr TTY only) ────────────────────────────────────────────
 const isTTY = process.stderr.isTTY ?? false;
 const clr = {
 	bold:   (s: string) => isTTY ? `\x1b[1m${s}\x1b[0m`  : s,
@@ -14,7 +13,6 @@ const clr = {
 	yellow: (s: string) => isTTY ? `\x1b[33m${s}\x1b[0m` : s,
 };
 
-// ── Spinner ───────────────────────────────────────────────────────────────────
 function spinner(msg: string) {
 	if (!isTTY) return { stop(_ok: boolean, _final?: string) {} };
 	const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -32,7 +30,6 @@ function spinner(msg: string) {
 	};
 }
 
-// ── Arg parsing ───────────────────────────────────────────────────────────────
 function showHelp() {
 	const B = clr.bold, C = clr.cyan, D = clr.dim;
 	console.log(`

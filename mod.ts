@@ -41,10 +41,11 @@ export async function getDefaultChangelog(
 	});
 
 	const contributorsLine = !release?.hideContributors && _meta.contributors.length ? `\n**Contributors**: ${_meta.contributors.join(", ")}\n` : "";
+	const body = sections.length ? sections.join("\n\n") : "- No changes were required.";
 
 	return [
 		...(release?.title ? [`# ${release.title}`, ""] : []),
-		...(sections.length ? sections : ["- No changes were required."]),
+		body,
 		"",
 		contributorsLine,
 		`**Full changelog**: ${_meta.compareUrl}${release?.tag ?? ""}`,

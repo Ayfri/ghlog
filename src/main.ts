@@ -191,7 +191,7 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 		return Array.from(contributors);
 	};
 
-	const latestTag = await getNewestTag(owner, repository);
+	const latestTag = base ?? await getNewestTag(owner, repository) ?? baseCommit.sha;
 
 	const _meta = {
 		commits: {

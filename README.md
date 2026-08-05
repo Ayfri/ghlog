@@ -8,6 +8,7 @@ Changelog generator for GitHub repositories that automatically categorizes commi
 ## Features
 
 - Automatic commit categorization (feat, fix, docs, etc.)
+- Breaking change detection (`feat!:` or a `BREAKING CHANGE:` footer)
 - Sectioned markdown output with linked commit SHAs
 - Configurable categories and contributor filtering
 - Advanced commit filtering by type, scope, patterns, and authors
@@ -157,6 +158,9 @@ Options
 **Full changelog**: https://github.com/owner/repo/compare/v2.0.0..v2.1.0
 ````
 
+If `base_ref` and `head_ref` resolve to the same commit (nothing changed since the last tag), or every commit
+gets filtered out, the output body is just `- No changes were required.` instead of an empty section list.
+
 ## Programmatic API
 
 ### `getDefaultChangelog(repo, release?, config?)`
@@ -250,6 +254,9 @@ interface Config {
 | `revert`   | Reverts          |
 | `style`    | Styles           |
 | `test`     | Tests            |
+
+A commit lands in `BREAKING` instead of its usual type section when its header has a `!` before the colon
+(`feat!:`, `fix(api)!:`, ...) or its body has a `BREAKING CHANGE:` (or `BREAKING-CHANGE:`) footer.
 
 ### Custom configuration
 

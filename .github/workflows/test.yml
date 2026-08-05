@@ -8,25 +8,27 @@ on:
 
 jobs:
   test:
-    name: deno ${{ matrix.deno }} / ${{ matrix.repo }}
+    name: ${{ matrix.repo }}
 
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     strategy:
       fail-fast: false
       matrix:
-        deno: ['v1.x', 'nightly']
         repo: ['nestdotland/nest', 'denoland/deno', 'nodejs/node']
 
     steps:
-      - name: Setup repo
-        uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Setup Deno
-        uses: denolib/setup-deno@v2
-        with:
-          deno-version: ${{ matrix.deno }}
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
 
       - name: ${{ matrix.repo }}
-        run: deno run -A ./ghlog.ts '${{ matrix.repo }}'
+        run: bun run ghlog.ts '${{ matrix.repo }}' -o /dev/null
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

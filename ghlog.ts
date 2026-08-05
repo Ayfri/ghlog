@@ -184,7 +184,12 @@ if (values.auth) process.env.GITHUB_TOKEN = values.auth;
 const parseList = (val: string | undefined) =>
 	val ? val.split(",").map(s => s.trim()).filter(Boolean) : undefined;
 
-const repo   = positionals[0];
+const repo = positionals[0];
+if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) {
+	console.error(`${clr.red("✗")} Invalid repository ${clr.bold(repo)}, expected the ${clr.cyan("owner/repo")} format`);
+	process.exit(1);
+}
+
 const base   = positionals[1];
 const head   = positionals[2];
 const output = values.output ?? "CHANGELOG.md";

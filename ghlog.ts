@@ -14,7 +14,13 @@ const clr = {
 };
 
 function spinner(msg: string) {
-	if (!isTTY) return { stop(_ok: boolean, _final?: string) {} };
+	// Outside a TTY there is no animation, but the final success/error line still has to be reported
+	const report = (ok: boolean, final?: string) => {
+		if (final) process.stderr.write(`${ok ? clr.green("✓") : clr.red("✗")} ${final}\n`);
+	};
+
+	if (!isTTY) return { stop: report };
+
 	const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 	let i = 0;
 	process.stderr.write("\x1b[?25l"); // hide cursor
@@ -25,7 +31,7 @@ function spinner(msg: string) {
 		stop(ok: boolean, final?: string) {
 			clearInterval(id);
 			process.stderr.write("\r\x1b[K\x1b[?25h"); // clear line, show cursor
-			if (final) process.stderr.write((ok ? clr.green("✓") : clr.red("✗")) + " " + final + "\n");
+			report(ok, final);
 		},
 	};
 }
@@ -93,25 +99,17 @@ const validFlags = new Set([
 	"title",
 ]);
 
-// Simple Levenshtein distance for fuzzy matching
+// Levenshtein distance, two-row variant, used to suggest a flag when an unknown one is passed
 function levenshteinDistance(a: string, b: string): number {
-	const matrix: number[][] = [];
-	for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-	for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+	let prev = Array.from({ length: a.length + 1 }, (_, i) => i);
 	for (let i = 1; i <= b.length; i++) {
+		const row = [i];
 		for (let j = 1; j <= a.length; j++) {
-			if (b.charAt(i - 1) === a.charAt(j - 1)) {
-				matrix[i][j] = matrix[i - 1][j - 1];
-			} else {
-				matrix[i][j] = Math.min(
-					matrix[i - 1][j - 1] + 1,
-					matrix[i][j - 1] + 1,
-					matrix[i - 1][j] + 1
-				);
-			}
+			row[j] = b[i - 1] === a[j - 1] ? prev[j - 1] : Math.min(prev[j - 1], row[j - 1], prev[j]) + 1;
 		}
+		prev = row;
 	}
-	return matrix[b.length][a.length];
+	return prev[a.length];
 }
 
 // Validate flags in argv
@@ -218,24 +216,29 @@ const config: Config | undefined =
 		  } as Config
 		: undefined;
 
-const spin = spinner(`Fetching commits for ${clr.bold(repo)}…`);
+// Kept out of top-level await so the binary can be compiled with --bytecode, which requires CommonJS output
+async function run() {
+	const spin = spinner(`Fetching commits for ${clr.bold(repo)}…`);
 
-try {
-	const changelog = await getDefaultChangelog({ base, head, name: repo }, { tag, hideContributors: noContributors, title }, config);
+	try {
+		const changelog = await getDefaultChangelog({ base, head, name: repo }, { tag, hideContributors: noContributors, title }, config);
 
-	const parentDir = dirname(output);
-	if (parentDir !== "." && parentDir !== "") {
-		await mkdir(parentDir, { recursive: true }).catch(() => {});
+		const parentDir = dirname(output);
+		if (parentDir !== "." && parentDir !== "") {
+			await mkdir(parentDir, { recursive: true }).catch(() => {});
+		}
+
+		const content = append
+			? `${changelog}\n${await Bun.file(output).text().catch(() => "")}`
+			: changelog;
+
+		await Bun.write(output, content);
+
+		spin.stop(true, `Written to ${clr.bold(output)}`);
+	} catch (error) {
+		spin.stop(false, `${error instanceof Error ? error.message : String(error)}`);
+		process.exit(1);
 	}
-
-	const content = append
-		? `${changelog}\n${await Bun.file(output).text().catch(() => "")}`
-		: changelog;
-
-	await Bun.write(output, content);
-
-	spin.stop(true, `Written to ${clr.bold(output)}`);
-} catch (error) {
-	spin.stop(false, `${error instanceof Error ? error.message : String(error)}`);
-	process.exit(1);
 }
+
+run();

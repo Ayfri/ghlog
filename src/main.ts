@@ -1,4 +1,4 @@
-import {getCommits, getNewestTag, groupCommits, processCommit} from "./utils.ts";
+import {getCommits, groupCommits, processCommit} from "./utils.ts";
 import type {Commit, RawCommit} from "./utils.ts";
 
 export interface Config {
@@ -22,75 +22,39 @@ export interface Config {
 	noCategories?: boolean;
 }
 
+const CONVENTIONAL = /^([a-z]+)(?:\((.+)\))?:/;
+
 function filterCommits(commits: RawCommit[], config: Config): RawCommit[] {
-	const { commits: commitConfig } = config;
+	const {excludePatterns, excludeScopes, excludeTypes, includeNonConventional, includePatterns, includeScopes, includeTypes} = config.commits;
+
+	// Patterns come from the CLI, so compile them once and silently drop the invalid ones rather than rebuilding a RegExp per commit
+	const compile = (patterns?: string[]) => patterns?.length
+		? patterns.flatMap(pattern => {
+			try {
+				return [new RegExp(pattern)];
+			} catch {
+				return [];
+			}
+		})
+		: undefined;
+
+	const include = compile(includePatterns);
+	const exclude = compile(excludePatterns);
 
 	return commits.filter(commit => {
-		// Check if commit follows conventional format
-		const isConventional = /^([a-z]+)(?:\((.+)\))?:/.test(commit.message);
+		const match = CONVENTIONAL.exec(commit.message);
+		if (!match && !includeNonConventional) return false;
 
-		// Skip non-conventional commits if not explicitly included
-		if (!isConventional && !commitConfig.includeNonConventional) {
-			return false;
+		if (match) {
+			const [, type, scope] = match;
+			if (includeTypes?.length && !includeTypes.includes(type)) return false;
+			if (excludeTypes?.length && excludeTypes.includes(type)) return false;
+			if (includeScopes?.length && (!scope || !includeScopes.includes(scope))) return false;
+			if (excludeScopes?.length && scope && excludeScopes.includes(scope)) return false;
 		}
 
-		if (isConventional) {
-			const match = commit.message.match(/^([a-z]+)(?:\((.+)\))?:/);
-			if (match) {
-				const [, type, scope] = match;
-
-				// Check type inclusion/exclusion
-				if (commitConfig.includeTypes && commitConfig.includeTypes.length > 0) {
-					if (!commitConfig.includeTypes.includes(type)) {
-						return false;
-					}
-				}
-
-				if (commitConfig.excludeTypes && commitConfig.excludeTypes.length > 0) {
-					if (commitConfig.excludeTypes.includes(type)) {
-						return false;
-					}
-				}
-
-				// Check scope inclusion/exclusion
-				if (commitConfig.includeScopes && commitConfig.includeScopes.length > 0) {
-					if (!scope || !commitConfig.includeScopes.includes(scope)) {
-						return false;
-					}
-				}
-
-				if (commitConfig.excludeScopes && commitConfig.excludeScopes.length > 0) {
-					if (scope && commitConfig.excludeScopes.includes(scope)) {
-						return false;
-					}
-				}
-			}
-		}
-
-		// Check pattern inclusion/exclusion
-		if (commitConfig.includePatterns && commitConfig.includePatterns.length > 0) {
-			const matchesInclude = commitConfig.includePatterns.some(pattern => {
-				try {
-					return new RegExp(pattern).test(commit.message);
-				} catch {
-					// Invalid regex pattern, treat as no match
-					return false;
-				}
-			});
-			if (!matchesInclude) return false;
-		}
-
-		if (commitConfig.excludePatterns && commitConfig.excludePatterns.length > 0) {
-			const matchesExclude = commitConfig.excludePatterns.some(pattern => {
-				try {
-					return new RegExp(pattern).test(commit.message);
-				} catch {
-					// Invalid regex pattern, treat as no match
-					return false;
-				}
-			});
-			if (matchesExclude) return false;
-		}
+		if (include && !include.some(pattern => pattern.test(commit.message))) return false;
+		if (exclude && exclude.some(pattern => pattern.test(commit.message))) return false;
 
 		return true;
 	});
@@ -134,6 +98,7 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 		commits: rawCommits,
 		base: baseCommit,
 		head: headCommit,
+		baseRef,
 	} = await getCommits(owner, repository, base, head);
 
 	// Apply commit filtering based on configuration
@@ -179,19 +144,12 @@ export async function getChangeLog(repo: string, base?: string, head?: string, c
 	}
 
 	const getContributors = (allContributors: string[]) => {
-		const contributors = new Set(allContributors);
-		if (!configuration.contributors.includeBots) {
-			allContributors.forEach(contributor => {
-				if (contributor.endsWith("[bot]")) contributors.delete(contributor);
-			});
-		}
-		configuration.contributors.exclude.forEach(contributor => {
-			contributors.delete(contributor);
-		});
-		return Array.from(contributors);
+		const excluded = new Set(configuration.contributors.exclude);
+		return Array.from(new Set(allContributors))
+			.filter(contributor => !excluded.has(contributor) && (configuration.contributors.includeBots || !contributor.endsWith("[bot]")));
 	};
 
-	const latestTag = base ?? await getNewestTag(owner, repository) ?? baseCommit.sha;
+	const latestTag = baseRef ?? baseCommit.sha;
 
 	const _meta = {
 		commits: {

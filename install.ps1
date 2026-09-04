@@ -1,9 +1,6 @@
-bun build ./ghlog.ts --compile --outfile ghlog.exe
-
-# Move to ~/.local/bin
 $localBin = "$HOME/.local/bin"
 if (-not (Test-Path -Path $localBin)) {
-    New-Item -ItemType Directory -Path $localBin
+    New-Item -ItemType Directory -Path $localBin | Out-Null
 }
 
-Move-Item -Path "ghlog.exe" -Destination "$localBin/ghlog.exe" -Force
+bun build ./ghlog.ts --compile --minify --bytecode --outfile "$localBin/ghlog.exe"

@@ -50,7 +50,7 @@ bun install
 ```bash
 # Linux/macOS
 mkdir -p ~/.local/bin
-bun build ./ghlog.ts --compile --minify --bytecode --outfile ~/.local/bin/ghlog
+bun compile --trim ./ghlog.ts --outfile ~/.local/bin/ghlog
 ```
 
 ## Quick start

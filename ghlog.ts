@@ -216,7 +216,6 @@ const config: Config | undefined =
 		  } as Config
 		: undefined;
 
-// Kept out of top-level await so the binary can be compiled with --bytecode, which requires CommonJS output
 async function run() {
 	const spin = spinner(`Fetching commits for ${clr.bold(repo)}…`);
 
